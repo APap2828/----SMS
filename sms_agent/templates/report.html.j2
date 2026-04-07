@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMS Summary Report</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #f0f2f5;
+      color: #1a1a2e;
+      line-height: 1.6;
+      padding: 0 0 40px;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      color: #fff;
+      padding: 28px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.5px; }
+    header .meta { font-size: 0.82rem; opacity: 0.65; }
+
+    /* ── Layout ── */
+    .container { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+
+    /* ── Stat cards ── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin: 28px 0;
+    }
+    .stat-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px 22px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.07);
+    }
+    .stat-card .label { font-size: 0.75rem; color: #888; text-transform: uppercase; letter-spacing: .5px; }
+    .stat-card .value { font-size: 1.6rem; font-weight: 700; color: #1a1a2e; margin-top: 4px; }
+
+    /* ── Section headings ── */
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #1a1a2e;
+      margin: 32px 0 14px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #e4e6ea;
+    }
+
+    /* ── Overall summary hero ── */
+    .hero-summary {
+      background: linear-gradient(135deg, #e8f4fd 0%, #d6eaf8 100%);
+      border-right: 4px solid #2980b9;
+      border-radius: 10px;
+      padding: 20px 22px;
+      font-size: 1rem;
+      color: #1a1a2e;
+    }
+
+    /* ── Alerts ── */
+    .alerts-box {
+      background: #fff8e1;
+      border-right: 4px solid #f39c12;
+      border-radius: 10px;
+      padding: 16px 20px;
+    }
+    .alerts-box ul { padding-right: 20px; }
+    .alerts-box li { margin: 6px 0; font-size: 0.93rem; }
+
+    /* ── Daily timeline ── */
+    .timeline { display: flex; flex-direction: column; gap: 10px; }
+    .day-item {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+      overflow: hidden;
+    }
+    .day-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 18px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .day-header:hover { background: #fafafa; }
+    .day-date {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #555;
+      min-width: 90px;
+    }
+    .day-summary-text { font-size: 0.93rem; color: #333; flex: 1; }
+    .toggle-icon { font-size: 0.7rem; color: #aaa; }
+    .day-body { display: none; padding: 0 18px 14px; font-size: 0.88rem; color: #555; }
+    .day-item.open .day-body { display: block; }
+    .day-item.open .toggle-icon { transform: rotate(180deg); }
+
+    /* ── Conversation cards ── */
+    .conv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .conv-card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.07);
+      overflow: hidden;
+      border-top: 4px solid #27ae60;
+    }
+    .conv-card.unread { border-top-color: #f39c12; }
+    .conv-card.action { border-top-color: #e74c3c; }
+
+    .conv-header { padding: 16px 18px 10px; }
+    .conv-sender {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #1a1a2e;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px;
+      letter-spacing: .3px;
+    }
+    .badge-action { background: #fdecea; color: #c0392b; }
+    .badge-unread { background: #fef9e7; color: #d68910; }
+    .conv-topic { font-size: 0.85rem; color: #666; margin-top: 4px; }
+
+    .conv-keys { padding: 6px 18px 12px; }
+    .conv-keys ul { padding-right: 18px; }
+    .conv-keys li { font-size: 0.88rem; color: #444; margin: 4px 0; }
+
+    .conv-action-desc {
+      margin: 0 18px 12px;
+      background: #fdecea;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 0.83rem;
+      color: #c0392b;
+    }
+
+    /* expandable raw messages */
+    .conv-expand-btn {
+      display: block;
+      width: 100%;
+      background: #f7f8fa;
+      border: none;
+      border-top: 1px solid #eee;
+      padding: 8px 18px;
+      font-size: 0.8rem;
+      color: #888;
+      cursor: pointer;
+      text-align: right;
+    }
+    .conv-expand-btn:hover { background: #f0f2f5; color: #555; }
+    .raw-messages { display: none; padding: 10px 18px 14px; }
+    .raw-messages.open { display: block; }
+    .raw-msg {
+      font-size: 0.82rem;
+      padding: 6px 0;
+      border-bottom: 1px solid #f0f2f5;
+      display: flex;
+      gap: 10px;
+    }
+    .raw-msg:last-child { border-bottom: none; }
+    .raw-ts { color: #aaa; min-width: 115px; flex-shrink: 0; font-size: 0.78rem; }
+    .raw-body { color: #333; }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      margin-top: 48px;
+      font-size: 0.78rem;
+      color: #bbb;
+    }
+
+    @media (max-width: 600px) {
+      header { flex-direction: column; }
+      .conv-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📱 SMS Inbox Summary</h1>
+  <div class="meta">Generated: {{ generated_at }}</div>
+</header>
+
+<div class="container">
+
+  <!-- Statistics -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="label">הודעות</div>
+      <div class="value">{{ summary.statistics.total_messages }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">שולחים</div>
+      <div class="value">{{ summary.statistics.total_senders }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">טווח תאריכים</div>
+      <div class="value" style="font-size:1rem; padding-top:6px;">{{ summary.statistics.date_range }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">הכי פעיל</div>
+      <div class="value" style="font-size:1rem; padding-top:6px;">{{ summary.statistics.most_active_sender }}</div>
+    </div>
+  </div>
+
+  <!-- Overall Summary -->
+  <div class="section-title">סיכום כללי</div>
+  <div class="hero-summary" dir="auto">{{ summary.overall_summary | e }}</div>
+
+  <!-- Important Alerts -->
+  {% if summary.important_alerts %}
+  <div class="section-title">התראות חשובות</div>
+  <div class="alerts-box">
+    <ul>
+      {% for alert in summary.important_alerts %}
+      <li dir="auto">{{ alert | e }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <!-- Daily Timeline -->
+  {% if summary.daily_summary %}
+  <div class="section-title">ציר זמן יומי</div>
+  <div class="timeline">
+    {% for day in summary.daily_summary %}
+    <div class="day-item" onclick="this.classList.toggle('open')">
+      <div class="day-header">
+        <span class="day-date">{{ day.date }}</span>
+        <span class="day-summary-text" dir="auto">{{ day.summary | e }}</span>
+        <span class="toggle-icon">▼</span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Conversation Cards -->
+  <div class="section-title">שיחות ({{ conversations | length }})</div>
+  <div class="conv-grid">
+    {% for conv in conversations %}
+    {# Find matching summary entry #}
+    {% set s = namespace(found=None) %}
+    {% for sc in summary.conversations %}
+      {% if sc.sender == conv.sender %}{% set s.found = sc %}{% endif %}
+    {% endfor %}
+
+    {# Determine card class #}
+    {% set has_unread = conv.messages | selectattr('read', 'equalto', false) | list | length > 0 %}
+    {% set has_action = s.found and s.found.action_required %}
+    <div class="conv-card {% if has_action %}action{% elif has_unread %}unread{% endif %}">
+
+      <div class="conv-header">
+        <div class="conv-sender">
+          {{ conv.sender | e }}
+          {% if has_action %}<span class="badge badge-action">נדרשת פעולה</span>{% endif %}
+          {% if has_unread and not has_action %}<span class="badge badge-unread">לא נקרא</span>{% endif %}
+        </div>
+        {% if s.found and s.found.topic %}
+        <div class="conv-topic" dir="auto">{{ s.found.topic | e }}</div>
+        {% endif %}
+      </div>
+
+      {% if s.found and s.found.key_messages %}
+      <div class="conv-keys">
+        <ul>
+          {% for km in s.found.key_messages %}
+          <li dir="auto">{{ km | e }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if has_action and s.found.action_description %}
+      <div class="conv-action-desc" dir="auto">⚠️ {{ s.found.action_description | e }}</div>
+      {% endif %}
+
+      <button class="conv-expand-btn" onclick="event.stopPropagation(); toggleRaw(this)">
+        הצג {{ conv.message_count }} הודעות ▼
+      </button>
+      <div class="raw-messages">
+        {% for msg in conv.messages %}
+        <div class="raw-msg">
+          <span class="raw-ts">{{ msg.date.strftime('%Y-%m-%d %H:%M') }}</span>
+          <span class="raw-body" dir="auto">{{ msg.body | e }}</span>
+        </div>
+        {% endfor %}
+      </div>
+
+    </div>
+    {% endfor %}
+  </div>
+
+</div><!-- /container -->
+
+<footer>
+  Generated by SMS Agent &nbsp;·&nbsp; Powered by Claude claude-sonnet-4-6
+</footer>
+
+<script>
+function toggleRaw(btn) {
+  const raw = btn.nextElementSibling;
+  const isOpen = raw.classList.toggle('open');
+  btn.textContent = (isOpen ? 'הסתר' : 'הצג') + ' ' + btn.textContent.replace(/^.*?(\d+).*$/, '$1') + ' הודעות ' + (isOpen ? '▲' : '▼');
+}
+</script>
+
+</body>
+</html>
